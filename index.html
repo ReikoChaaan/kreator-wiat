@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wiata — prosty kreator rzutów</title>
+<style>
+:root{--bg:#f3f5f8;--panel:#fff;--ink:#202938;--muted:#687386;--line:#dce2eb;--blue:#2468d7;--blue-light:#eaf1ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 "Segoe UI",Arial,sans-serif}
+header{height:58px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 18px;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:17px}.logo{width:30px;height:30px;background:var(--blue);color:white;border-radius:8px;display:grid;place-items:center;font-size:18px}
+.actions{display:flex;gap:7px;flex-wrap:wrap}button{border:1px solid #d1d8e3;background:#fff;color:var(--ink);border-radius:8px;padding:8px 11px;font:600 12px inherit;cursor:pointer}button:hover{background:#f5f8fc}button.primary{background:var(--blue);border-color:var(--blue);color:#fff}button.active{background:var(--blue-light);border-color:#8eb1f3;color:#174a9c}button:disabled{opacity:.4;cursor:default}
+.app{display:grid;grid-template-columns:240px minmax(300px,1fr) 260px;height:calc(100vh - 58px);min-height:520px;gap:0}
+.left,.right{background:#fff;overflow:auto;padding:14px;border-right:1px solid var(--line)}.right{border-right:0;border-left:1px solid var(--line)}
+h2{font-size:13px;margin:0 0 11px}h3{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:7px}.tool{height:65px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-weight:600;font-size:12px}.tool .ico{font-size:21px;line-height:1}
+.field{display:flex;flex-direction:column;gap:4px;margin:9px 0}.field label{font-size:12px;color:#4e596b}.field input,.field select{width:100%;border:1px solid #ccd5e1;border-radius:7px;padding:9px;background:#fff;color:var(--ink);font:inherit}.field input[type=checkbox]{width:auto}
+.inline{display:grid;grid-template-columns:1fr 1fr;gap:8px}.note{font-size:11px;color:var(--muted);line-height:1.5;background:#f5f7fa;padding:9px;border-radius:8px}
+.center{min-width:0;display:flex;flex-direction:column;background:#f8fafc}.canvasbar{height:48px;display:flex;align-items:center;gap:8px;padding:0 13px;border-bottom:1px solid var(--line);background:#fff}.canvasbar .tip{font-size:11px;color:var(--muted);margin-left:auto}.canvas-wrap{flex:1;min-height:0;overflow:auto;display:flex;align-items:center;justify-content:center;padding:12px}
+svg{display:block;background:#fff;box-shadow:0 3px 20px #15223812;touch-action:none;max-width:none}
+.footer{background:#fff;border-top:1px solid var(--line);padding:8px 13px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.objectlist{display:flex;flex-direction:column;gap:5px}.obj{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:7px;padding:7px;font-size:11px;cursor:pointer}.obj.sel{border-color:var(--blue);background:var(--blue-light)}.obj span{flex:1}.dot{width:9px;height:9px;background:#303a49;border-radius:2px}.empty{font-size:12px;color:var(--muted)}
+@media(max-width:1000px){.app{grid-template-columns:190px minmax(300px,1fr)}.right{display:none}.left{padding:10px}.tool{height:58px}}
+@media(max-width:650px){header{height:auto;padding:10px;align-items:flex-start;flex-direction:column}.app{height:auto;min-height:calc(100vh - 95px);grid-template-columns:1fr}.left{order:2;border-right:0;border-top:1px solid var(--line)}.center{order:1;height:65vh}.right{display:block;order:3;border-left:0;border-top:1px solid var(--line)}.canvasbar .tip{display:none}}
+@media print{header,.left,.right,.canvasbar,.footer{display:none!important}.app{display:block;height:100vh}.center{height:100vh}.canvas-wrap{padding:0;overflow:visible}svg{box-shadow:none;max-width:100%;max-height:100vh}}
+</style></head>
+<body>
+<header><div class="brand"><div class="logo">⌂</div>Wiata — kreator rzutów</div><div class="actions">
+<button id="new">Nowy</button><button id="save">Zapisz projekt</button><button id="load">Otwórz projekt</button><button id="svgExport">Eksportuj SVG</button><button id="pdfExport" class="primary">Pobierz PDF</button><input id="file" type="file" accept=".json,application/json" hidden>
+</div></header>
+<div class="app">
+<aside class="left">
+<h2>Co chcesz dodać?</h2>
+<div class="tools">
+<button class="tool active" data-tool="select"><span class="ico">↖</span>Wybierz / przesuń</button>
+<button class="tool" data-tool="column"><span class="ico">▪</span>Słup</button>
+<button class="tool" data-tool="door"><span class="ico">🚪</span>Drzwi</button>
+<button class="tool" data-tool="wall"><span class="ico">／</span>Ściana / podział</button>
+<button class="tool" data-tool="gutter"><span class="ico">〰</span>Rynna + rura</button><button class="tool" data-tool="outline"><span class="ico">✎</span>Rysuj własny obrys</button>
+</div>
+<h3>Wymiary wiaty</h3>
+<div class="inline"><div class="field"><label>Szerokość (cm)</label><input id="width" type="number" min="100" step="any" value="720"></div><div class="field"><label>Głębokość (cm)</label><input id="height" type="number" min="100" step="any" value="350"></div></div>
+<div class="field"><label>Kształt wiaty</label><select id="shape"><option value="rect">Prostokąt</option><option value="custom">Własny obrys</option></select></div>
+<div class="field"><label>Kierunek spadku dachu</label><select id="roofSlope"><option value="down">W dół (góra → dół)</option><option value="up">W górę (dół → góra)</option><option value="right">W prawo (lewo → prawo)</option><option value="left">W lewo (prawo → lewo)</option></select></div>
+<div class="field"><label><input id="showRoofSlope" type="checkbox" checked> Pokaż znacznik kierunku spadku</label></div>
+<div class="inline"><div class="field"><label>Położenie strzałki X (cm)</label><input id="roofX" type="number" min="0" step="1" value="360"></div><div class="field"><label>Położenie strzałki Y (cm)</label><input id="roofY" type="number" min="0" step="1" value="175"></div></div>
+<div class="note">Ustaw położenie strzałki, podając odległość od lewego i górnego brzegu wiaty. Współrzędne możesz zmieniać w polach powyżej.</div>
+<div class="field"><label>Krok ustawiania (cm)</label><select id="snap"><option value="1">1 cm — precyzyjnie</option><option value="5" selected>5 cm — standardowo</option><option value="10">10 cm — szybciej</option><option value="0">Bez przyciągania</option></select></div>
+<div class="field"><label><input id="grid" type="checkbox" checked> Pokaż siatkę</label><label><input id="dims" type="checkbox" checked> Pokaż wymiary</label></div>
+<div class="note" id="toolHelp">Wybierz element, aby go przesunąć lub edytować.</div><div class="note" style="margin-top:8px">Słupy możesz stawiać także wewnątrz wiaty i na ścianach podziałowych. Kliknij narzędzie „Słup”, a następnie wybrane miejsce na rzucie.</div>
+<div class="note" style="margin-top:8px">Rynnę dodasz narzędziem „Rynna + rura”: kliknij wybraną krawędź wiaty. Rynna obejmie całą krawędź, a symbol rury spustowej pojawi się przy jej początku. Po dodaniu możesz edytować położenie i długość rynny oraz pozycję rury.</div>
+<h3>Drzwi</h3>
+<div class="field"><label>Rodzaj</label><select id="doorType"><option value="single">Jednoskrzydłowe</option><option value="double">Dwuskrzydłowe</option></select></div>
+<div class="inline"><div class="field"><label>Szerokość (cm)</label><input id="doorWidth" type="number" min="40" step="any" value="100"></div><div class="field"><label>Zawiasy</label><select id="hinge"><option value="left">Lewe</option><option value="right">Prawe</option></select></div></div>
+<div class="note">Wybierz „Drzwi”, a potem kliknij ścianę. Drzwi wskoczą na ścianę i możesz je przeciągnąć w inne miejsce.</div>
+</aside>
+<main class="center"><div class="canvasbar"><button id="autoPosts">Rozstaw słupy</button><button id="delete" disabled>Usuń zaznaczony</button><button id="undo">Cofnij</button><button id="finishOutline" style="display:none" class="primary">Zakończ obrys</button><button id="cancelOutline" style="display:none">Anuluj obrys</button><span class="tip" id="statusTip">Kliknij ścianę, aby dodać element</span></div>
+<div class="canvas-wrap" id="wrap"><svg id="plan" xmlns="http://www.w3.org/2000/svg" aria-label="Rzut wiaty"></svg></div>
+<div class="footer"><span id="sizeStatus">Wiata 720 × 350 cm</span><span id="countStatus">0 elementów</span><span id="message">Gotowe</span></div></main>
+<aside class="right"><h2>Zaznaczony element</h2><div id="editor" class="empty">Kliknij słup, drzwi, ścianę lub rynnę na rzucie.</div><h3>Elementy na rzucie</h3><div id="list" class="objectlist"></div></aside>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),svg=$('plan'),NS='http://www.w3.org/2000/svg';
+let data={w:720,h:350,shape:'rect',roofSlope:'down',showRoofSlope:true,roofX:360,roofY:175,cutWidth:200,cutDepth:120,cutCorner:'bottom-right',topInset:100,outline:null,items:[],next:1},tool='select',selected=null,history=[],drag=null,roofDrag=null,drawing=null,outlineDraft=[],S=1,ox=70,oy=60;
+const snap=v=>{const n=+$('snap').value;return n?Math.round(v/n)*n:v};
+function saveHistory(){history.push(JSON.stringify(data));if(history.length>40)history.shift()}
+function msg(s){$('message').textContent=s}
+function el(tag,a={},parent=svg){const n=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(a))n.setAttribute(k,v);parent.append(n);return n}
+function text(x,y,t,a={},parent=svg){const n=el('text',{x,y,fill:'#384456','font-size':12,'font-family':'Arial,sans-serif',...a},parent);n.textContent=t;return n}
+function fmt(n){return `${Math.round(n)} cm`}
+function shapePoints(){
+ const w=data.w,h=data.h,shape=data.shape||'rect';
+ if(shape==='custom'&&Array.isArray(data.outline)&&data.outline.length>=3)return data.outline;
+ if(shape==='L'){
+  const cw=Math.max(20,Math.min(w-20,+data.cutWidth||200));
+  const ch=Math.max(20,Math.min(h-20,+data.cutDepth||120));
+  const c=data.cutCorner||'bottom-right';
+  if(c==='top-right')return [[0,0],[w-cw,0],[w-cw,ch],[w,ch],[w,h],[0,h]];
+  if(c==='top-left')return [[cw,0],[w,0],[w,h],[0,h],[0,ch],[cw,ch]];
+  if(c==='bottom-left')return [[0,0],[w,0],[w,h],[cw,h],[cw,h-ch],[0,h-ch]];
+  return [[0,0],[w,0],[w,h-ch],[w-cw,h-ch],[w-cw,h],[0,h]];
+ }
+ if(shape==='trapezoid'){
+  const inset=Math.max(0,Math.min(w/2-10,+data.topInset||0));
+  return [[inset,0],[w-inset,0],[w,h],[0,h]];
+ }
+ return [[0,0],[w,0],[w,h],[0,h]];
+}
+function shapePath(){
+ return shapePoints().map((p,i)=>(i?'L':'M')+' '+(ox+p[0]*S)+' '+(oy+p[1]*S)).join(' ')+' Z';
+}
+function syncShapeControls(){}
+function dimSegment(a,b,label,offset=58){
+ const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+ if(len<1)return;
+ // Kierunek na zewnątrz wyznaczamy z orientacji wielokąta,
+ // a nie ze środka ciężkości (który dla kształtu L może leżeć poza wiatą).
+ let area=0;const pts=shapePoints();
+ for(let i=0;i<pts.length;i++){const q=pts[(i+1)%pts.length];area+=pts[i][0]*q[1]-q[0]*pts[i][1];}
+ const nx=(area>=0?dy:-dy)/len,ny=(area>=0?-dx:dx)/len;
+ const ax=ox+a[0]*S,ay=oy+a[1]*S,bx=ox+b[0]*S,by=oy+b[1]*S;
+ const x1=ax+nx*offset,y1=ay+ny*offset,x2=bx+nx*offset,y2=by+ny*offset;
+ // Krótkie linie pomocnicze łączą ścianę z wymiarem, bez prowadzenia wymiaru po obrysie.
+ el('line',{x1:ax+nx*5,y1:ay+ny*5,x2:x1,y2:y1,stroke:'#aab4c2','stroke-width':.65});
+ el('line',{x1:bx+nx*5,y1:by+ny*5,x2:x2,y2:y2,stroke:'#aab4c2','stroke-width':.65});
+ el('line',{x1,y1,x2,y2,stroke:'#738095','stroke-width':.8});
+ const tick=4;
+ [[x1,y1],[x2,y2]].forEach(([x,y])=>el('line',{x1:x-nx*tick,y1:y-ny*tick,x2:x+nx*tick,y2:y+ny*tick,stroke:'#738095','stroke-width':.8}));
+ let angle=Math.atan2(y2-y1,x2-x1)*180/Math.PI;
+ if(angle>90||angle<-90)angle+=180;
+ const tx=(x1+x2)/2+nx*5,ty=(y1+y2)/2+ny*5;
+ text(tx,ty,label,{'text-anchor':'middle','font-size':10,'stroke':'#fff','stroke-width':3,'paint-order':'stroke','stroke-linejoin':'round',transform:`rotate(${angle} ${tx} ${ty})`});
+}
+function drawRoofSlope(){
+  if(data.showRoofSlope===false)return;
+  const dir=data.roofSlope||'down';
+  const px=Math.max(0,Math.min(data.w,Number.isFinite(+data.roofX)?+data.roofX:data.w/2));
+  const py=Math.max(0,Math.min(data.h,Number.isFinite(+data.roofY)?+data.roofY:data.h/2));
+  const cx=ox+px*S,cy=oy+py*S;
+  const vertical=dir==='down'||dir==='up';
+  const reach=Math.min(data.w*S,data.h*S)*0.14;
+  let x1=cx,y1=cy,x2=cx,y2=cy;
+  if(dir==='down'){y1=cy-reach;y2=cy+reach;}
+  if(dir==='up'){y1=cy+reach;y2=cy-reach;}
+  if(dir==='right'){x1=cx-reach;x2=cx+reach;}
+  if(dir==='left'){x1=cx+reach;x2=cx-reach;}
+  const g=el('g',{'data-roof-slope':'true',style:'cursor:move'});
+  const color='#202020',head=11;
+  el('line',{x1,y1,x2,y2,stroke:color,'stroke-width':2.2,'stroke-linecap':'square'},g);
+  const angle=Math.atan2(y2-y1,x2-x1);
+  const a1=angle+Math.PI*0.84,a2=angle-Math.PI*0.84;
+  el('path',{d:`M ${x2} ${y2} L ${x2+head*Math.cos(a1)} ${y2+head*Math.sin(a1)} M ${x2} ${y2} L ${x2+head*Math.cos(a2)} ${y2+head*Math.sin(a2)}`,fill:'none',stroke:color,'stroke-width':2.2,'stroke-linecap':'round'},g);
+  if(vertical){
+    text(cx+19,cy-5,'kierunek',{'font-size':15,fill:color,'font-weight':'600'},g);
+    text(cx+19,cy+17,'spadku dachu',{'font-size':15,fill:color,'font-weight':'600'},g);
+  }else{
+    text(cx,cy+24,'kierunek spadku dachu',{'text-anchor':'middle','font-size':15,fill:color,'font-weight':'600'},g);
+  }
+  // Invisible grab area: drag anywhere around the arrow and its label.
+  // Techniczny obszar chwytania nie może być wypełniony kolorem.
+  // Niektóre konwertery SVG -> PDF błędnie zamieniają fill="transparent" na czarny prostokąt.
+  el('rect',{x:cx-reach-25,y:cy-reach-22,width:2*reach+155,height:2*reach+58,fill:'none',stroke:'none','pointer-events':'all','data-export-ignore':'true'},g);
+  g.addEventListener('pointerdown',e=>{
+    if(tool!=='select')return;
+    e.preventDefault();e.stopPropagation();
+    const p=world(e);
+    saveHistory();
+    roofDrag={sx:p.x,sy:p.y,ox:px,oy:py};
+    svg.setPointerCapture?.(e.pointerId);
+    msg('Przeciągnij, aby przesunąć strzałkę z opisem.');
+  });
+}
+function dimensions(){
+ if(!$('dims').checked)return;
+ const pts=shapePoints();
+ if(!pts||pts.length<3)return;
+ // Wymiarowanie wyłącznie na zewnątrz obrysu. Słupy leżące na krawędzi
+ // dzielą ją na osobne odcinki, dla których pokazujemy dodatkowe wymiary.
+ for(let i=0;i<pts.length;i++){
+  const a=pts[i],b=pts[(i+1)%pts.length];
+  const dx=b[0]-a[0],dy=b[1]-a[1],len2=dx*dx+dy*dy;
+  if(len2<1)continue;
+  const edgeColumns=data.items.filter(it=>it.type==='column').map(it=>{
+   const t=((it.x-a[0])*dx+(it.y-a[1])*dy)/len2;
+   const px=a[0]+t*dx,py=a[1]+t*dy;
+   const distance=Math.hypot(it.x-px,it.y-py);
+   return {t,x:it.x,y:it.y,distance};
+  }).filter(c=>c.t>0.005&&c.t<0.995&&c.distance<=Math.max(6,5/S))
+    .sort((u,v)=>u.t-v.t);
+
+  const stops=[{x:a[0],y:a[1]},...edgeColumns.map(c=>({x:c.x,y:c.y})),{x:b[0],y:b[1]}];
+  for(let j=0;j<stops.length-1;j++){
+   const p1=stops[j],p2=stops[j+1];
+   const segmentLength=Math.hypot(p2.x-p1.x,p2.y-p1.y);
+   if(segmentLength>1)dimSegment([p1.x,p1.y],[p2.x,p2.y],fmt(segmentLength),24);
+  }
+ }
+ // Wymiary gabarytowe pozostają poza obrysem, nie wewnątrz wiaty.
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+ const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ dimH(ox+minX*S,oy+minY*S-82,ox+maxX*S,fmt(maxX-minX),13);
+ dimV(ox+minX*S-82,oy+minY*S,oy+maxY*S,fmt(maxY-minY),13);
+}
+function dimH(x1,y,x2,label,size){el('line',{x1,y1:y,x2,y2:y,stroke:'#738095','stroke-width':.8});[x1,x2].forEach(x=>el('line',{x1:x,y1:y-5,x2:x,y2:y+5,stroke:'#738095','stroke-width':.8}));text((x1+x2)/2,y-5,label,{'text-anchor':'middle','font-size':size,'stroke':'#fff','stroke-width':3,'paint-order':'stroke','stroke-linejoin':'round'})}
+function dimV(x,y1,y2,label,size){el('line',{x1:x,y1,x2:x,y2,stroke:'#738095','stroke-width':.8});[y1,y2].forEach(y=>el('line',{x1:x-5,y1:y,x2:x+5,y2:y,stroke:'#738095','stroke-width':.8}));text(x-7,(y1+y2)/2,label,{'text-anchor':'middle','font-size':size,'stroke':'#fff','stroke-width':3,'paint-order':'stroke','stroke-linejoin':'round',transform:`rotate(-90 ${x-7} ${(y1+y2)/2})`})}
+function point(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const m=svg.getScreenCTM();const q=m?p.matrixTransform(m.inverse()):p;return {x:q.x,y:q.y}}
+function world(e){const p=point(e);return {x:(p.x-ox)/S,y:(p.y-oy)/S}}
+function nearestOutlineEdge(x,y){
+ const pts=shapePoints();let best=null;
+ for(let i=0;i<pts.length;i++){
+  const a=pts[i],b=pts[(i+1)%pts.length],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy;
+  if(l2<1)continue;
+  const t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/l2));
+  const px=a[0]+t*dx,py=a[1]+t*dy,d=Math.hypot(x-px,y-py);
+  if(!best||d<best.distance)best={edgeIndex:i,t,x:px,y:py,distance:d,length:Math.sqrt(l2)};
+ }
+ return best;
+}
+function outlineOutwardNormal(edgeIndex){
+ const pts=shapePoints(),a=pts[edgeIndex],b=pts[(edgeIndex+1)%pts.length];
+ const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+ let area=0;for(let i=0;i<pts.length;i++){const q=pts[(i+1)%pts.length];area+=pts[i][0]*q[1]-q[0]*pts[i][1];}
+ return area>=0?{x:dy/len,y:-dx/len}:{x:-dy/len,y:dx/len};
+}
+function edgeAt(x,y){return [{edge:'top',d:Math.abs(y)},{edge:'bottom',d:Math.abs(y-data.h)},{edge:'left',d:Math.abs(x)},{edge:'right',d:Math.abs(x-data.w)}].sort((a,b)=>a.d-b.d)[0].edge}
+function drawDoor(it,g,x,y,L){
+ if(it.edge==='custom'&&Number.isInteger(it.edgeIndex)){
+  const pts=shapePoints(),a=pts[it.edgeIndex],b=pts[(it.edgeIndex+1)%pts.length];
+  if(!a||!b)return;
+  const dx=b[0]-a[0],dy=b[1]-a[1],segLen=Math.hypot(dx,dy)||1,tx=dx/segLen,ty=dy/segLen;
+  // Szerokość i przesunięcie są zapisane w cm. L przekazane do drawDoor jest już w pikselach.
+  // Używamy więc przeliczenia cm -> px tylko raz.
+  const doorWidthCm=Math.max(0,Math.min(segLen,Number(it.len)||0));
+  const doorLen=doorWidthCm*S;
+  const n=outlineOutwardNormal(it.edgeIndex),start=Math.max(0,Math.min(segLen-doorWidthCm,Number(it.edgeOffset)||0));
+  const ax=ox+(a[0]+tx*start)*S,ay=oy+(a[1]+ty*start)*S;
+  const bx=ax+tx*doorLen,by=ay+ty*doorLen,sel=it.id===selected,stroke=sel?'#2468d7':'#273344';
+  el('line',{x1:ax,y1:ay,x2:bx,y2:by,stroke:'#fff','stroke-width':5},g);
+  const leaf=(x1,y1,x2,y2)=>el('line',{x1,y1,x2,y2,stroke,'stroke-width':1.8},g);
+  const arc=(d)=>el('path',{d,fill:'none',stroke:'#9aa5b4','stroke-width':1.1,'stroke-dasharray':'4 3'},g);
+  if(it.kind==='double'){
+   const mx=(ax+bx)/2,my=(ay+by)/2,half=doorLen/2;
+   leaf(ax,ay,ax+n.x*half,ay+n.y*half);leaf(bx,by,bx+n.x*half,by+n.y*half);
+   arc(`M ${ax+n.x*half} ${ay+n.y*half} A ${half} ${half} 0 0 1 ${mx} ${my}`);
+   arc(`M ${bx+n.x*half} ${by+n.y*half} A ${half} ${half} 0 0 0 ${mx} ${my}`);
+  }else{
+   const right=it.hinge==='right',hx=right?bx:ax,hy=right?by:ay,ex=right?ax:bx,ey=right?ay:by;
+   const lx=hx+n.x*doorLen,ly=hy+n.y*doorLen;
+   leaf(hx,hy,lx,ly);
+   const sweep=right?0:1;
+   arc(`M ${lx} ${ly} A ${doorLen} ${doorLen} 0 0 ${sweep} ${ex} ${ey}`);
+  }
+  return;
+ }
+ const horizontal=it.edge==='top'||it.edge==='bottom',edge=it.edge, outside=(edge==='top'||edge==='left')?-1:1, stroke=it.id===selected?'#2468d7':'#273344';
+ if(horizontal)el('line',{x1:x,y1:y,x2:x+L,y2:y,stroke:'#fff','stroke-width':5},g);else el('line',{x1:x,y1:y,x2:x,y2:y+L,stroke:'#fff','stroke-width':5},g);
+ const arc=(hx,hy,ex,ey,r,sweep)=>el('path',{d:`M ${hx} ${hy} A ${r} ${r} 0 0 ${sweep} ${ex} ${ey}`,fill:'none',stroke:'#9aa5b4','stroke-width':1.1,'stroke-dasharray':'4 3'},g);
+ const leaf=(hx,hy,ex,ey)=>el('line',{x1:hx,y1:hy,x2:ex,y2:ey,stroke,'stroke-width':1.8},g);
+ if(horizontal){
+  if(it.kind==='double'){
+   let half=L/2,dy=outside*half;
+   leaf(x,y,x,y+dy);arc(x,y+dy,x+half,y,half,edge==='top'?1:0);
+   leaf(x+L,y,x+L,y+dy);arc(x+L,y+dy,x+half,y,half,edge==='top'?0:1);
+  }else{
+   const right=it.hinge==='right',hx=right?x+L:x,ex=right?x:x+L,dy=outside*L;
+   leaf(hx,y,hx,y+dy);arc(hx,y+dy,ex,y,L,(edge==='top')?(right?0:1):(right?1:0));
+  }
+ }else{
+  if(it.kind==='double'){
+   let half=L/2,dx=outside*half;
+   leaf(x,y,x+dx,y);arc(x+dx,y,x,y+half,half,edge==='left'?0:1);
+   leaf(x,y+L,x+dx,y+L);arc(x+dx,y+L,x,y+half,half,edge==='left'?1:0);
+  }else{
+   const bottom=it.hinge==='right',hy=bottom?y+L:y,ey=bottom?y:y+L,dx=outside*L;
+   leaf(x,hy,x+dx,hy);arc(x+dx,hy,x,ey,L,(edge==='left')?(bottom?1:0):(bottom?0:1));
+  }
+ }
+}
+function drawItem(it){
+ const g=el('g',{'data-id':it.id,style:'cursor:pointer'}),x=ox+it.x*S,y=oy+it.y*S,L=it.len*S,sel=it.id===selected;
+ if(it.type==='gutter'){
+  if(!it.pipeSide)it.pipeSide=(it.pipeAt>=it.len/2?'end':'start');
+  const horizontal=it.edge==='top'||it.edge==='bottom';
+  const offset=(it.edge==='top'||it.edge==='left')?-1:1;
+  const x1=ox+it.x*S,y1=oy+it.y*S;
+  const x2=horizontal?x1+L:x1,y2=horizontal?y1:y1+L;
+  // Rynna: ciągła linia wzdłuż krawędzi, po zewnętrznej stronie obrysu.
+  el('line',{x1:horizontal?x1:x1+offset*8,y1:horizontal?y1+offset*8:y1,
+   x2:horizontal?x2:x2+offset*8,y2:horizontal?y2+offset*8:y2,
+   stroke:sel?'#2468d7':'#1682a5','stroke-width':4,'stroke-linecap':'round'},g);
+  // Rura spustowa: czerwony punkt i krótki odcinek skierowany na zewnątrz.
+  const pipeAt=it.pipeSide==='end'?it.len:0;
+  const px=horizontal?ox+(it.x+pipeAt)*S:ox+it.x*S;
+  const py=horizontal?oy+it.y*S:oy+(it.y+pipeAt)*S;
+  const cx=horizontal?px:px+offset*8,cy=horizontal?py+offset*8:py;
+  el('circle',{cx,cy,r:4.5,fill:'#d33b32',stroke:'#fff','stroke-width':1.2},g);
+  el('line',{x1:cx,y1:cy,x2:cx+(horizontal?0:offset*16),y2:cy+(horizontal?offset*16:0),stroke:'#d33b32','stroke-width':2.5},g);
+ }else if(it.type==='column'){
+  el('rect',{x:x-5,y:y-5,width:10,height:10,fill:sel?'#2468d7':'#1f2937',stroke:'#fff','stroke-width':1},g);
+ }else if(it.type==='wall'){
+  const x2=it.orientation==='horizontal'?x+L:x,y2=it.orientation==='vertical'?y+L:y;
+  el('line',{x1:x,y1:y,x2:x2,y2:y2,stroke:sel?'#2468d7':'#303b4b','stroke-width':sel?4:3},g);
+ }else drawDoor(it,g,x,y,L);
+ g.addEventListener('pointerdown',e=>{
+  if(tool!=='select')return;e.stopPropagation();e.preventDefault();selected=it.id;
+  const p=world(e);drag={id:it.id,sx:p.x,sy:p.y,ox:it.x,oy:it.y,moved:false};
+  svg.setPointerCapture?.(e.pointerId);renderEditor();renderList();$('delete').disabled=false;
+ });
+ g.addEventListener('click',e=>{e.stopPropagation();if(tool==='select'){selected=it.id;render(false)}});
+}
+function render(recalc=true){
+ data.w=Math.max(100,+$('width').value||720);data.h=Math.max(100,+$('height').value||350);
+  data.shape=$('shape').value;
+ const wrap=$('wrap'),w=data.w,h=data.h,availW=Math.max(300,wrap.clientWidth-30),availH=Math.max(300,wrap.clientHeight-30);
+ S=Math.min(availW/(w+155),availH/(h+125),1.5);S=Math.max(.12,S);
+ const doorReach=Math.max(70,...data.items.filter(i=>i.type==='door').map(i=>i.len))*S+24;
+ ox=90+doorReach;oy=65+doorReach;
+ const W=w*S+180+2*doorReach,H=h*S+145+2*doorReach;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('width',W);svg.setAttribute('height',H);svg.innerHTML='';
+ el('rect',{x:0,y:0,width:W,height:H,fill:'#fff'});
+ el('path',{d:shapePath(),fill:'#fff',stroke:'none'});
+  const clip=el('clipPath',{id:'planClip'});
+  el('path',{d:shapePath()},clip);
+ if($('grid').checked){const gg=el('g',{ 'clip-path':'url(#planClip)' });const step=25*S;for(let x=ox+step;x<ox+w*S;x+=step)el('line',{x1:x,y1:oy,x2:x,y2:oy+h*S,stroke:'#e4eaf3','stroke-width':.8},gg);for(let y=oy+step;y<oy+h*S;y+=step)el('line',{x1:ox,y1:y,x2:ox+w*S,y2:y,stroke:'#e4eaf3','stroke-width':.8},gg)}
+ data.items.forEach(drawItem);
+ el('path',{d:shapePath(),fill:'none',stroke:'#252e3b','stroke-width':2.2,'stroke-linejoin':'miter'});
+ if(tool==='outline'&&outlineDraft.length){
+  const d=outlineDraft.map((p,i)=>(i?'L':'M')+(ox+p[0]*S)+' '+(oy+p[1]*S)).join(' ');
+  el('path',{d,fill:'none',stroke:'#2468d7','stroke-width':2.5,'stroke-dasharray':'6 4'});
+  outlineDraft.forEach(p=>el('circle',{cx:ox+p[0]*S,cy:oy+p[1]*S,r:4,fill:'#2468d7',stroke:'#fff','stroke-width':1}));
+ }
+ drawRoofSlope();
+ dimensions();
+ $('sizeStatus').textContent=`Wiata ${fmt(w)} × ${fmt(h)}`;$('countStatus').textContent=`${data.items.length} elementów`;$('delete').disabled=selected===null||!data.items.some(i=>i.id===selected);
+ renderEditor();renderList();
+}
+function renderEditor(){
+ const box=$('editor'),it=data.items.find(i=>i.id===selected);box.innerHTML='';
+ if(!it){box.className='empty';box.textContent='Kliknij słup, drzwi, ścianę lub rynnę na rzucie.';return}box.className='';
+ const field=(label,key,value,type='number',opts=null)=>{
+  const d=document.createElement('div');d.className='field';const l=document.createElement('label');l.textContent=label;d.append(l);let input;
+  if(opts){input=document.createElement('select');opts.forEach(([v,t])=>{let o=document.createElement('option');o.value=v;o.textContent=t;input.append(o)});input.value=value}
+  else{input=document.createElement('input');input.type=type;input.value=value;if(type==='number')input.step='any'}
+  input.onchange=()=>{saveHistory();it[key]=type==='number'?+input.value:input.value;if(key==='x')it.x=Math.max(0,Math.min(data.w,it.x));if(key==='y')it.y=Math.max(0,Math.min(data.h,it.y));
+   if(it.type==='gutter'){
+    const horizontal=it.edge==='top'||it.edge==='bottom',max=horizontal?data.w:data.h;
+    if(key==='edge'){
+     it.x=horizontal?Math.max(0,Math.min(data.w-it.len,it.x)):(it.edge==='left'?0:data.w);
+     it.y=horizontal?(it.edge==='top'?0:data.h):Math.max(0,Math.min(data.h-it.len,it.y));
+    }
+    if(key==='len'){
+     it.len=Math.max(10,Math.min(max,it.len));
+     it.pipeAt=(it.pipeSide==='end'?it.len:0);
+    }
+    if(key==='pipeSide')it.pipeAt=(it.pipeSide==='end'?it.len:0);
+    if(key==='x'&&horizontal)it.x=Math.max(0,Math.min(data.w-it.len,it.x));
+    if(key==='y'&&!horizontal)it.y=Math.max(0,Math.min(data.h-it.len,it.y));
+   }
+   render(false)};d.append(input);box.append(d)
+ };
+ field('Pozycja X (cm)','x',Math.round(it.x));field('Pozycja Y (cm)','y',Math.round(it.y));
+ if(it.type!=='column')field(it.type==='door'?'Szerokość drzwi (cm)':it.type==='gutter'?'Długość rynny (cm)':'Długość ściany (cm)','len',Math.round(it.len));
+  if(it.type==='gutter'){
+   field('Krawędź rynny','edge',it.edge,'text',[['top','Górna'],['bottom','Dolna'],['left','Lewa'],['right','Prawa']]);
+   const horizontal=it.edge==='top'||it.edge==='bottom';
+   field(horizontal?'Początek rynny — X (cm)':'Początek rynny — Y (cm)',horizontal?'x':'y',Math.round(horizontal?it.x:it.y));
+   field('Położenie rury', 'pipeSide', it.pipeSide || 'start', 'text', [
+    ['start', horizontal?'Lewy koniec rynny':'Górny koniec rynny'],
+    ['end', horizontal?'Prawy koniec rynny':'Dolny koniec rynny']
+   ]);
+  }
+ if(it.type==='door'){
+  field('Rodzaj','kind',it.kind,'text',[['single','Jednoskrzydłowe'],['double','Dwuskrzydłowe']]);
+  field('Zawiasy','hinge',it.hinge,'text',[['left','Lewe'],['right','Prawe']]);
+  if(it.edge==='custom')field('Odcinek obrysu','edgeIndex',String(it.edgeIndex),'text',shapePoints().map((p,i)=>[String(i),`Ściana ${i+1}`]));
+  else field('Ściana','edge',it.edge,'text',[['top','Górna'],['bottom','Dolna'],['left','Lewa'],['right','Prawa']]);
+ }
+ if(it.type==='wall')field('Kierunek','orientation',it.orientation,'text',[['horizontal','Poziomo'],['vertical','Pionowo']]);
+ const b=document.createElement('button');b.textContent='Usuń element';b.style.width='100%';b.style.marginTop='8px';b.onclick=()=>removeSelected();box.append(b);
+}
+function renderList(){
+ const box=$('list');box.innerHTML='';if(!data.items.length){box.innerHTML='<div class="empty">Na razie brak dodatkowych elementów.</div>';return}
+ data.items.forEach(it=>{const b=document.createElement('div');b.className='obj'+(it.id===selected?' sel':'');const dot=document.createElement('i');dot.className='dot';const span=document.createElement('span');span.textContent=(it.type==='column'?'Słup':it.type==='wall'?'Ściana':it.type==='gutter'?'Rynna + rura spustowa':`Drzwi (${it.kind==='double'?'2 skrzydła':'1 skrzydło'})`)+` · ${Math.round(it.x)}, ${Math.round(it.y)} cm`;b.append(dot,span);b.onclick=()=>{selected=it.id;tool='select';setToolUI();render(false)};box.append(b)})
+}
+function setToolUI(){document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('active',b.dataset.tool===tool));const help={outline:'Klikaj kolejno punkty obrysu wiaty na siatce. Po zaznaczeniu minimum 3 punktów kliknij „Zakończ obrys”.',select:'Kliknij element, aby go zaznaczyć. Przeciągnij, aby przesunąć.',column:'Kliknij w dowolnym miejscu wiaty — na ścianie zewnętrznej, ścianie podziałowej lub wewnątrz — aby wstawić słup.',door:'Kliknij krawędź wiaty, aby wstawić drzwi. Potem przeciągnij drzwi wzdłuż ściany.',wall:'Kliknij i przeciągnij wewnątrz wiaty, aby narysować ścianę lub podział.',gutter:'Kliknij krawędź wiaty, aby dodać rynnę z oznaczoną rurą spustową.'};$('toolHelp').textContent=help[tool];$('statusTip').textContent=help[tool]}
+function addItem(item){saveHistory();item.id=data.next++;data.items.push(item);selected=item.id;tool='select';setToolUI();render();msg('Dodano element.')}
+function removeSelected(){if(selected===null)return;saveHistory();data.items=data.items.filter(i=>i.id!==selected);selected=null;render();msg('Usunięto element.')}
+function nearEdge(x,y){const e=edgeAt(x,y);if(e==='top')return {edge:e,x:Math.max(0,Math.min(data.w,x)),y:0};if(e==='bottom')return {edge:e,x:Math.max(0,Math.min(data.w,x)),y:data.h};if(e==='left')return {edge:e,x:0,y:Math.max(0,Math.min(data.h,y))};return {edge:e,x:data.w,y:Math.max(0,Math.min(data.h,y))}}
+function addColumnAt(p){const x=Math.max(0,Math.min(data.w,snap(p.x))),y=Math.max(0,Math.min(data.h,snap(p.y)));const edge=(x===0||x===data.w||y===0||y===data.h)?edgeAt(x,y):'inside';addItem({type:'column',x,y,edge,len:0})}
+function addGutterAt(p){
+ const q=nearEdge(p.x,p.y),horizontal=q.edge==='top'||q.edge==='bottom';
+ const len=horizontal?data.w:data.h;
+ addItem({type:'gutter',edge:q.edge,x:horizontal?0:(q.edge==='left'?0:data.w),y:horizontal?(q.edge==='top'?0:data.h):0,len,pipeAt:0,pipeSide:'start'});
+}
+function addDoorAt(p){
+ if(data.shape==='custom'){
+  const q=nearestOutlineEdge(p.x,p.y);if(!q||q.distance>Math.max(35,12/S)){msg('Kliknij blisko krawędzi obrysu, aby wstawić drzwi.');return}
+  const len=Math.min(+$('doorWidth').value||100,q.length),offset=Math.max(0,Math.min(q.length-len,q.t*q.length-len/2));
+  const pts=shapePoints(),a=pts[q.edgeIndex],b=pts[(q.edgeIndex+1)%pts.length],t=((offset+len/2)/q.length);
+  addItem({type:'door',edge:'custom',edgeIndex:q.edgeIndex,edgeOffset:offset,x:a[0]+(b[0]-a[0])*t-len/2,y:a[1]+(b[1]-a[1])*t-len/2,len,kind:$('doorType').value,hinge:$('hinge').value});
+  return;
+ }
+ const q=nearEdge(p.x,p.y),len=Math.min(+$('doorWidth').value||100,(q.edge==='top'||q.edge==='bottom'?data.w:data.h));let x=q.x,y=q.y;if(q.edge==='top'||q.edge==='bottom')x=Math.max(0,Math.min(data.w-len,x-len/2));else y=Math.max(0,Math.min(data.h-len,y-len/2));addItem({type:'door',x:snap(x),y:snap(y),edge:q.edge,len,kind:$('doorType').value,hinge:$('hinge').value})
+}
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{
+ tool=b.dataset.tool;selected=null;drawing=null;
+ if(tool==='outline'){outlineDraft=[];$('finishOutline').style.display='inline-block';$('cancelOutline').style.display='inline-block';}
+ else{$('finishOutline').style.display='none';$('cancelOutline').style.display='none';}
+ setToolUI();render(false)
+});
+function finishOutline(){
+ if(outlineDraft.length<3){msg('Obrys musi mieć co najmniej 3 punkty.');return}
+ saveHistory();data.outline=outlineDraft.map(p=>[p[0],p[1]]);data.shape='custom';$('shape').value='custom';
+ outlineDraft=[];tool='select';$('finishOutline').style.display='none';$('cancelOutline').style.display='none';
+ setToolUI();render();msg('Zapisano własny obrys wiaty.');
+}
+$('finishOutline').onclick=finishOutline;
+$('cancelOutline').onclick=()=>{outlineDraft=[];tool='select';$('finishOutline').style.display='none';$('cancelOutline').style.display='none';setToolUI();render(false);msg('Anulowano rysowanie obrysu.')};
+svg.addEventListener('pointerdown',e=>{
+ if(tool==='outline'){
+  const p=world(e),x=snap(Math.max(0,Math.min(data.w,p.x))),y=snap(Math.max(0,Math.min(data.h,p.y)));
+  if(outlineDraft.length>=3&&Math.hypot(x-outlineDraft[0][0],y-outlineDraft[0][1])<Math.max(8,+$('snap').value||8)){finishOutline();return}
+  if(!outlineDraft.some(q=>Math.hypot(q[0]-x,q[1]-y)<1))outlineDraft.push([x,y]);
+  render(false);msg(`Punkty obrysu: ${outlineDraft.length}. Dodaj kolejne lub zakończ obrys.`);return;
+ }
+ if(e.target.closest('[data-id]'))return;const p=world(e);
+ if(tool==='column'){addColumnAt(p);return}
+ if(tool==='door'){addDoorAt(p);return}
+  if(tool==='gutter'){addGutterAt(p);return}
+ if(tool==='wall'){const x=Math.max(0,Math.min(data.w,snap(p.x))),y=Math.max(0,Math.min(data.h,snap(p.y)));drawing={x,y,cur:{x,y}};svg.setPointerCapture?.(e.pointerId)}
+});
+svg.addEventListener('pointermove',e=>{
+ if(roofDrag){const p=world(e);data.roofX=Math.max(0,Math.min(data.w,snap(roofDrag.ox+p.x-roofDrag.sx)));data.roofY=Math.max(0,Math.min(data.h,snap(roofDrag.oy+p.y-roofDrag.sy)));$('roofX').value=Math.round(data.roofX);$('roofY').value=Math.round(data.roofY);render(false);msg('Przesuwanie strzałki z opisem.');return}
+ if(drag){const p=world(e),it=data.items.find(i=>i.id===drag.id);if(!it)return;drag.moved=true;let x=snap(drag.ox+p.x-drag.sx),y=snap(drag.oy+p.y-drag.sy);
+  if(it.type==='column'){it.x=Math.max(0,Math.min(data.w,snap(x)));it.y=Math.max(0,Math.min(data.h,snap(y)));it.edge=(it.x===0||it.x===data.w||it.y===0||it.y===data.h)?edgeAt(it.x,it.y):'inside'}
+  else if(it.type==='door'){
+   if(data.shape==='custom'){
+    const q=nearestOutlineEdge(p.x,p.y);
+    if(q){it.edge='custom';it.edgeIndex=q.edgeIndex;it.edgeOffset=Math.max(0,Math.min(q.length-it.len,q.t*q.length-it.len/2));}
+   }else{
+    const q=nearEdge(p.x,p.y);it.edge=q.edge;
+    if(q.edge==='top'||q.edge==='bottom'){it.x=Math.max(0,Math.min(data.w-it.len,snap(p.x-it.len/2)));it.y=q.y;}
+    else{it.x=q.x;it.y=Math.max(0,Math.min(data.h-it.len,snap(p.y-it.len/2)));}
+   }
+ }
+  else{it.x=Math.max(0,Math.min(data.w,x));it.y=Math.max(0,Math.min(data.h,y))}
+  render(false);return}
+ if(drawing){const p=world(e);drawing.cur={x:Math.max(0,Math.min(data.w,snap(p.x))),y:Math.max(0,Math.min(data.h,snap(p.y)))};render(false);const x1=ox+drawing.x*S,y1=oy+drawing.y*S,x2=ox+drawing.cur.x*S,y2=oy+drawing.cur.y*S;el('line',{x1,y1,x2,y2,stroke:'#2468d7','stroke-width':3,'stroke-dasharray':'5 3'})}
+});
+svg.addEventListener('pointercancel',()=>{drag=null;roofDrag=null;drawing=null;render(false)});
+svg.addEventListener('pointerup',e=>{
+ if(roofDrag){roofDrag=null;render(false);msg('Zmieniono położenie strzałki.');return}
+ if(drag){drag=null;render(false);return}
+ if(drawing){let d=drawing;drawing=null;let dx=d.cur.x-d.x,dy=d.cur.y-d.y;if(Math.abs(dx)+Math.abs(dy)>10){saveHistory();let orientation=Math.abs(dx)>=Math.abs(dy)?'horizontal':'vertical';data.items.push({id:data.next++,type:'wall',x:snap(d.x),y:snap(d.y),len:snap(orientation==='horizontal'?Math.abs(dx):Math.abs(dy)),orientation});selected=data.items[data.items.length-1].id;render();msg('Dodano ścianę / podział.')}else render(false)}
+});
+$('delete').onclick=removeSelected;
+$('undo').onclick=()=>{if(!history.length){msg('Nie ma zmian do cofnięcia.');return}data=JSON.parse(history.pop());selected=null;$('width').value=data.w;$('height').value=data.h;render();msg('Cofnięto zmianę.')};
+$('width').onchange=$('height').onchange=()=>{saveHistory();data.roofX=Math.min(data.w,+data.roofX||data.w/2);data.roofY=Math.min(data.h,+data.roofY||data.h/2);$('roofX').value=Math.round(data.roofX);$('roofY').value=Math.round(data.roofY);render();msg('Zmieniono wymiary wiaty.')};
+ $('shape').onchange=()=>{saveHistory();if($('shape').value!=='custom')data.outline=null;syncShapeControls();render();msg('Zmieniono kształt wiaty.')};
+ 
+$('grid').onchange=$('dims').onchange=()=>render(false);
+ $('roofSlope').onchange=()=>{saveHistory();data.roofSlope=$('roofSlope').value;render(false);msg('Zmieniono kierunek spadku dachu.')};
+ $('showRoofSlope').onchange=()=>{saveHistory();data.showRoofSlope=$('showRoofSlope').checked;render(false);msg(data.showRoofSlope?'Pokazano znacznik spadku dachu.':'Usunięto znacznik spadku dachu z rzutu.')};
+ const updateRoofPosition=()=>{saveHistory();data.roofX=Math.max(0,Math.min(data.w,+$('roofX').value||0));data.roofY=Math.max(0,Math.min(data.h,+$('roofY').value||0));$('roofX').value=Math.round(data.roofX);$('roofY').value=Math.round(data.roofY);render(false);msg('Zmieniono położenie strzałki.')};
+ $('roofX').onchange=updateRoofPosition;$('roofY').onchange=updateRoofPosition;
+$('autoPosts').onclick=()=>{const n=Number(prompt('Ile słupów wstawić na każdej z dwóch dłuższych ścian?', '3'));if(!Number.isFinite(n)||n<1)return;saveHistory();for(let i=1;i<=Math.min(30,Math.floor(n));i++){const x=snap(data.w*i/(n+1));data.items.push({id:data.next++,type:'column',x,y:0,edge:'top',len:0},{id:data.next++,type:'column',x,y:data.h,edge:'bottom',len:0})}render();msg('Rozstawiono słupy.')};
+$('new').onclick=()=>{if(confirm('Utworzyć nowy pusty rzut?')){saveHistory();data={w:720,h:350,shape:'rect',roofSlope:'down',showRoofSlope:true,roofX:360,roofY:175,cutWidth:200,cutDepth:120,cutCorner:'bottom-right',topInset:100,outline:null,items:[],next:1};selected=null;$('width').value=720;$('height').value=350;$('shape').value='rect';$('roofSlope').value='down';$('showRoofSlope').checked=true;$('roofX').value=360;$('roofY').value=175;render();msg('Nowy projekt.')}}
+function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
+$('save').onclick=()=>download('projekt-wiaty.json',JSON.stringify(data,null,2),'application/json');
+$('load').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.w||!d.h||!Array.isArray(d.items))throw Error();saveHistory();data={shape:'rect',roofSlope:'down',showRoofSlope:true,roofX:undefined,roofY:undefined,cutWidth:200,cutDepth:120,cutCorner:'bottom-right',topInset:100,outline:null,...d};if(!['up','down','left','right'].includes(data.roofSlope))data.roofSlope='down';if(data.shape!=='custom')data.shape='rect';$('width').value=d.w;$('height').value=d.h;$('shape').value=data.shape;$('roofSlope').value=data.roofSlope;$('showRoofSlope').checked=data.showRoofSlope!==false;$('roofX').value=Math.round(Number.isFinite(+data.roofX)?data.roofX:data.w/2);$('roofY').value=Math.round(Number.isFinite(+data.roofY)?data.roofY:data.h/2);syncShapeControls();selected=null;render();msg('Wczytano projekt.')}catch{alert('Nie udało się otworzyć projektu.')}};r.readAsText(f);e.target.value=''};
+$('svgExport').onclick=()=>{
+  render(false);
+  // Usuń techniczne elementy interakcji — nie są częścią rysunku do druku.
+  const exportSvg=svg.cloneNode(true);
+  exportSvg.querySelectorAll('[data-export-ignore]').forEach(node=>node.remove());
+  download('rzut-wiaty.svg','<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString(exportSvg),'image/svg+xml');
+ };
+$('pdfExport').onclick=()=>{
+  render(false);
+  // Build a simple vector PDF directly, so the file downloads without opening print dialog.
+  const pageW=841.89,pageH=595.28,margin=32;
+  const scale=Math.min((pageW-2*margin)/(data.w+180),(pageH-2*margin)/(data.h+150));
+  const planW=data.w*scale,planH=data.h*scale,oxPdf=(pageW-planW)/2,oyPdf=(pageH-planH)/2;
+  const cmds=[];
+  const py=y=>pageH-y;
+  const line=(x1,y1,x2,y2,width=1,r=0.15,g=0.19,b=0.25,dash='')=>{cmds.push(`${r} ${g} ${b} RG ${width} w ${dash?`[${dash}] 0 d`:'[] 0 d'} ${x1.toFixed(2)} ${py(y1).toFixed(2)} m ${x2.toFixed(2)} ${py(y2).toFixed(2)} l S`)};
+  const rect=(x,y,w,h,fill=true)=>{cmds.push(`0.15 0.19 0.25 RG 0.15 0.19 0.25 rg 0.8 w ${x.toFixed(2)} ${(pageH-y-h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re ${fill?'B':'S'}`)};
+  const label=(x,y,t,size=9)=>{const safe=String(t).replace(/[^\x20-\x7E]/g,'');cmds.push(`BT /F1 ${size} Tf 0.15 0.19 0.25 rg ${x.toFixed(2)} ${py(y).toFixed(2)} Td (${safe.replace(/[()\\]/g,'\\$&')}) Tj ET`)};
+  // Outline and overall dimension lines
+  const pdfPts=shapePoints().map(([x,y])=>[oxPdf+x*scale,oyPdf+y*scale]);
+  cmds.push(`0.15 0.19 0.25 RG 0.8 w ${pdfPts[0][0].toFixed(2)} ${py(pdfPts[0][1]).toFixed(2)} m ${pdfPts.slice(1).map(([x,y])=>`${x.toFixed(2)} ${py(y).toFixed(2)} l`).join(' ')} h S`);
+  line(oxPdf,oyPdf-18,oxPdf+planW,oyPdf-18,.7,.42,.47,.53);line(oxPdf,oyPdf-22,oxPdf,oyPdf-14,.7,.42,.47,.53);line(oxPdf+planW,oyPdf-22,oxPdf+planW,oyPdf-14,.7,.42,.47,.53);label(oxPdf+planW/2-25,oyPdf-23,`${Math.round(data.w)} cm`);
+  line(oxPdf-18,oyPdf,oxPdf-18,oyPdf+planH,.7,.42,.47,.53);line(oxPdf-22,oyPdf,oxPdf-14,oyPdf,.7,.42,.47,.53);line(oxPdf-22,oyPdf+planH,oxPdf-14,oyPdf+planH,.7,.42,.47,.53);label(oxPdf-28,oyPdf+planH/2,`${Math.round(data.h)} cm`);
+  // Roof fall direction arrow, styled like a simple technical drawing
+  if(data.showRoofSlope!==false){
+  const slope=data.roofSlope||'down',cx=oxPdf+(Number.isFinite(+data.roofX)?data.roofX:data.w/2)*scale,cy=oyPdf+(Number.isFinite(+data.roofY)?data.roofY:data.h/2)*scale,reach=Math.min(planW,planH)*.14;
+  let sx=cx,sy=cy,ex=cx,ey=cy;
+  if(slope==='down'){sy=cy-reach;ey=cy+reach}
+  if(slope==='up'){sy=cy+reach;ey=cy-reach}
+  if(slope==='right'){sx=cx-reach;ex=cx+reach}
+  if(slope==='left'){sx=cx+reach;ex=cx-reach}
+  line(sx,sy,ex,ey,1.7,.08,.08,.08);
+  const ang=Math.atan2(ey-sy,ex-sx),ah=8;
+  line(ex,ey,ex+ah*Math.cos(ang+Math.PI*.84),ey+ah*Math.sin(ang+Math.PI*.84),1.7,.08,.08,.08);
+  line(ex,ey,ex+ah*Math.cos(ang-Math.PI*.84),ey+ah*Math.sin(ang-Math.PI*.84),1.7,.08,.08,.08);
+  if(slope==='down'||slope==='up'){
+    label(cx+14,cy-3,'kierunek',11);
+    label(cx+14,cy+12,'spadku dachu',11);
+  }else{
+    label(cx-48,cy+reach*0+18,'kierunek spadku dachu',11);
+  }
+  }
+  for(const it of data.items){const x=oxPdf+it.x*scale,y=oyPdf+it.y*scale,L=(it.len||0)*scale;
+    if(it.type==='column')rect(x-3.2,y-3.2,6.4,6.4,true);
+    else if(it.type==='wall'){const x2=it.orientation==='horizontal'?x+L:x,y2=it.orientation==='vertical'?y+L:y;line(x,y,x2,y2,2.2,.19,.23,.29)}
+    else if(it.type==='door'){
+      const horiz=it.edge==='top'||it.edge==='bottom',out=(it.edge==='top'||it.edge==='left')?-1:1;
+      if(horiz){line(x,y,x+L,y,3,1,1,1);if(it.kind==='double'){line(x,y,x,y+out*L/2,1.1);line(x+L,y,x+L,y+out*L/2,1.1)}else{const hx=it.hinge==='right'?x+L:x;line(hx,y,hx,y+out*L,1.1)}}
+      else{line(x,y,x,y+L,3,1,1,1);if(it.kind==='double'){line(x,y,x+out*L/2,y,1.1);line(x,y+L,x+out*L/2,y+L,1.1)}else{const hy=it.hinge==='right'?y+L:y;line(x,hy,x+out*L,hy,1.1)}}
+    }
+  }
+  label(margin,pageH-16,'RZUT WIATY',11);label(margin+100,pageH-16,`${Math.round(data.w)} x ${Math.round(data.h)} cm`,9);
+  const stream=cmds.join('\n');
+  const objects=[];
+  objects.push('<< /Type /Catalog /Pages 2 0 R >>');
+  objects.push('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>`);
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  objects.push(`<< /Length ${new TextEncoder().encode(stream).length} >>\nstream\n${stream}\nendstream`);
+  let pdf='%PDF-1.4\n%âãÏÓ\n',offsets=[0];
+  for(let i=0;i<objects.length;i++){offsets.push(new TextEncoder().encode(pdf).length);pdf+=`${i+1} 0 obj\n${objects[i]}\nendobj\n`}
+  const xref=new TextEncoder().encode(pdf).length;pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;
+  for(let i=1;i<offsets.length;i++)pdf+=`${String(offsets[i]).padStart(10,'0')} 00000 n \n`;
+  pdf+=`trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  download('rzut-wiaty.pdf',pdf,'application/pdf');msg('Pobrano rzut w formacie PDF.');
+};
+window.addEventListener('resize',()=>render(false));syncShapeControls();setToolUI();render();
+})();
+</script></body></html>
